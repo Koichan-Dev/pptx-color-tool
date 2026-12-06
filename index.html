@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>pptx-color-tool | PowerPoint一括色変換VBAジェネレーター</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ヘッダー -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-title-row">
+        <span class="logo-badge">PPTX</span>
+        <h1>pptx-color-tool</h1>
+      </div>
+      <p class="subtitle">VBAを使ってPowerPointの色操作を一括で行うためのジェネレーター。</p>
+      <div class="caution-banner">
+        <span class="caution-icon">⚠️</span>
+        <span>検証済みではありますが使用は自己責任でお願いします（必ず元ファイルの複製でお試しください）</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container roadmap-container">
+
+    <!-- STEP 1: パレットの準備 -->
+    <section class="step-card" id="step1">
+      <div class="step-header">
+        <span class="step-badge">STEP 1</span>
+        <h2>色選択のPowerPointカラー選択</h2>
+      </div>
+      <p class="step-desc">使いたい公式テーマを選ぶとカラーパレットが切り替わります。足りない色は下の「＋ 色追加」から自由に増やせます。</p>
+
+      <div class="theme-selector-row">
+        <label for="themeSelect" class="field-label">色定義プルダウン：</label>
+        <select id="themeSelect" class="select-input"></select>
+      </div>
+
+      <!-- テーマパレット表示 -->
+      <div class="palette-box">
+        <div class="palette-group">
+          <span class="palette-group-title">テーマパレット（クリックでHEXコピー）</span>
+          <div id="themePalette" class="swatch-list"></div>
+        </div>
+
+        <div class="palette-group" id="customPaletteGroup" style="display: none;">
+          <span class="palette-group-title">追加した色（マイパレット）</span>
+          <div id="customPalette" class="swatch-list"></div>
+        </div>
+      </div>
+
+      <!-- 色追加アコーディオントリガー -->
+      <div class="accordion-wrapper">
+        <button type="button" id="toggleColorAdderBtn" class="btn-outline-accent" aria-expanded="false">
+          <span id="toggleIcon">＋</span> 色追加（カラーピッカー・画像スポイト）
+        </button>
+
+        <!-- パッと開く色追加エリア -->
+        <div id="colorAdderPanel" class="color-adder-panel" hidden>
+          <div class="adder-grid">
+            <!-- ① カラーピッカー / HEX直接入力 -->
+            <div class="adder-subbox">
+              <h3>① カラーピッカー / HEX入力</h3>
+              <p class="small-note">色を選ぶか、#から始まるカラーコードを入力して追加します。</p>
+              <div class="picker-controls">
+                <input type="color" id="customColorPicker" value="#00509D" title="色を選択">
+                <input type="text" id="customHexInput" value="#00509D" maxlength="7" placeholder="#000000" class="text-input hex-box">
+                <button type="button" id="addPickerColorBtn" class="btn-primary-sm">パレットに追加</button>
+              </div>
+            </div>
+
+            <!-- ② 画像スポイト -->
+            <div class="adder-subbox">
+              <h3>② 画像スポイト（スクショ貼付対応）</h3>
+              <p class="small-note">画像をドロップ、または画面上で <strong>Ctrl + V</strong> でスクショを貼ってクリックすると色を吸えます。</p>
+              
+              <div id="dropZone" class="drop-zone">
+                <input type="file" id="imageFileInput" accept="image/*" hidden>
+                <p id="dropZonePrompt">📁 画像を選択・ドロップ、または <strong>Ctrl + V</strong></p>
+                <div id="canvasWrapper" class="canvas-wrapper" hidden>
+                  <canvas id="eyedropperCanvas"></canvas>
+                  <button type="button" id="clearImageBtn" class="btn-clear-img" title="画像をクリア">×</button>
+                </div>
+              </div>
+
+              <div id="pickedResultBar" class="picked-result-bar" hidden>
+                <span class="picked-preview" id="pickedColorSwatch"></span>
+                <span class="picked-hex" id="pickedColorHex">#000000</span>
+                <button type="button" id="addPickedColorBtn" class="btn-primary-sm">この色を追加</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="roadmap-arrow">▼</div>
+
+    <!-- STEP 2: 一括変更ルールの設定 -->
+    <section class="step-card" id="step2">
+      <div class="step-header">
+        <span class="step-badge">STEP 2</span>
+        <h2>一括変更ルールの設定</h2>
+      </div>
+      <p class="step-desc">「変更前の色」と「変更後の色」、対象ページを指定します。上から順に判定されます。</p>
+
+      <!-- 1. 背景色 -->
+      <div class="rule-section">
+        <div class="rule-section-header">
+          <h3>-- 背景色 --</h3>
+        </div>
+        <div id="bgRulesList" class="rules-list"></div>
+        <button type="button" class="btn-add-rule" data-category="bg">＋ 色変更定義を追加</button>
+      </div>
+
+      <!-- 2. 文字色 -->
+      <div class="rule-section">
+        <div class="rule-section-header">
+          <h3>-- 文字色 --</h3>
+        </div>
+        <div id="textRulesList" class="rules-list"></div>
+        <button type="button" class="btn-add-rule" data-category="text">＋ 色変更定義を追加</button>
+      </div>
+
+      <!-- 3. 図形枠色・塗りつぶし -->
+      <div class="rule-section">
+        <div class="rule-section-header">
+          <h3>-- 図形枠色・塗りつぶし --</h3>
+        </div>
+        <div id="shapeRulesList" class="rules-list"></div>
+        <button type="button" class="btn-add-rule" data-category="shape">＋ 色変更定義を追加</button>
+      </div>
+
+      <!-- 共通オプション -->
+      <div class="options-box">
+        <h4>詳細オプション</h4>
+        <div class="options-grid">
+          <label class="checkbox-label">
+            <input type="checkbox" id="optIncludeGroupTable" checked>
+            <span>グループ化図形・表（テーブル）の中も変換する</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="optRemoveAnimation">
+            <span>全スライドのアニメーションを解除する</span>
+          </label>
+          <label class="select-inline-label">
+            <span>特定色の判定幅：</span>
+            <select id="optTolerance" class="select-input-sm">
+              <option value="20" selected>標準（似た色も含む ±20）</option>
+              <option value="0">完全一致のみ（±0）</option>
+              <option value="40">広め（ざっくり同系色 ±40）</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <div class="roadmap-arrow">▼</div>
+
+    <!-- STEP 3: VBAコードの生成・コピー -->
+    <section class="step-card" id="step3">
+      <div class="step-header">
+        <span class="step-badge">STEP 3</span>
+        <h2>VBAコードの生成・コピー</h2>
+      </div>
+      <p class="step-desc">設定に合わせて自動生成されたコードです。コピーしてPowerPointに貼り付けてください。</p>
+
+      <div class="code-container">
+        <textarea id="vbaOutput" class="vba-textarea" readonly spellcheck="false"></textarea>
+      </div>
+
+      <div class="copy-action-area">
+        <button type="button" id="copyCodeBtn" class="btn-copy">
+          📋 コードをコピーする
+        </button>
+
+        <!-- コピー押下後に出現するガイド導線 -->
+        <div id="guideLinkBox" class="guide-link-box" hidden>
+          <p class="guide-link-msg">コードをクリップボードにコピーしました！次の手順はこちらで確認できます：</p>
+          <a href="./GUIDE.md" target="_blank" rel="noopener noreferrer" class="btn-guide-link">
+            📖 このコードの使い方（GUIDE.md）を開く ↗
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>pptx-color-tool | <a href="./GUIDE.md">操作ガイド</a></p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
