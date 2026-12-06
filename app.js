@@ -4,7 +4,7 @@ const FALLBACK_THEMES_DATA = {
   themes: [
     {
       name: "Office",
-      colors: ["#868686", "#44546A", "#E7E6E6", "#4472C4", "#ED7D31", "#FFC000", "#A5A5A5", "#5B9BD5", "#70AD47"]
+      colors: ["#F0F1F2", "#C00000", "#FF0000", "#FFC000", "#FFFF00", "#92D050", "#00B050", "#00B0F0", "#0070C0","#002060","#7030A0","#E9EBED"]
     }
   ]
 };
@@ -27,7 +27,8 @@ const state = {
   },
   nextRuleId: 4,
   pickedHex: null,
-  isActualZoom: false
+  isActualZoom: false,
+  activePopoverTarget: null // { category, ruleId, side, triggerBtn }
 };
 
 // 初期化
@@ -36,6 +37,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   initThemeSelector();
   renderPalettes();
   initColorAdderAndModal();
+  initPalettePopover();
   renderAllRules();
   initRuleEvents();
   initOptionsEvents();
@@ -55,7 +57,195 @@ async function loadThemes() {
   }
 }
 
-// テーマ選択プルダウン初期化
+// ==========================================
+// ECMA-376 (OpenXML) 準拠 HSL輝度変換＆5段階濃淡生成
+// ==========================================
+function rgbToHsl(r, g, b) {
+  r /= 255;
+  g /= 255;
+  b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = (g - b) / d + (g < b ? 6 : 0);
+        break;
+      case g:
+        h = (b - r) / d + 2;
+        break;
+      case b:
+        h = (r - g) / d + 4;
+        break;
+    }
+    h /= 6;
+  }
+  return { h, s, l };
+}
+
+function hslToRgb(h, s, l) {
+  let r, g, b;
+  if (s === 0) {
+    r = g = b = l;
+  } else {
+    const hue2rgb = (p, q, t) => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1 / 3);
+    g = hue2rgb(p, q, h);
+    b = hue2rgb(p, q, h - 1 / 3);
+  }
+  return {
+    r: Math.round(r * 255),
+    g: Math.round(g * 255),
+    b: Math.round(b * 255)
+  };
+}
+
+/**
+ * ECMA-376仕様に基づき、1つの基本色から5段階の濃淡バリエーションを生成する
+ * mode: "tint" -> L' = L + (1.0 - L) * t
+ * mode: "shade" -> L' = L * (1.0 - t)
+ */
+function generateFiveShadesForColor(baseHex) {
+  const { r, g, b } = hexToRgbObj(baseHex);
+  const { h, s, l } = rgbToHsl(r, g, b);
+
+  let steps;
+  if (l >= 0.999) {
+    // 真っ白 (#FFFFFF): 暗くする5段階
+    steps = [
+      { mode: "shade", t: 0.05, label: "黒 +5%" },
+      { mode: "shade", t: 0.15, label: "黒 +15%" },
+      { mode: "shade", t: 0.25, label: "黒 +25%" },
+      { mode: "shade", t: 0.35, label: "黒 +35%" },
+      { mode: "shade", t: 0.50, label: "黒 +50%" }
+    ];
+  } else if (l <= 0.001) {
+    // 真っ黒 (#000000): 明るくする5段階
+    steps = [
+      { mode: "tint", t: 0.50, label: "白 +50%" },
+      { mode: "tint", t: 0.35, label: "白 +35%" },
+      { mode: "tint", t: 0.25, label: "白 +25%" },
+      { mode: "tint", t: 0.15, label: "白 +15%" },
+      { mode: "tint", t: 0.05, label: "白 +5%" }
+    ];
+  } else {
+    // 通常テーマ色: 明るく3段階 ＋ 暗く2段階
+    steps = [
+      { mode: "tint", t: 0.80, label: "白 +80%" },
+      { mode: "tint", t: 0.60, label: "白 +60%" },
+      { mode: "tint", t: 0.40, label: "白 +40%" },
+      { mode: "shade", t: 0.25, label: "黒 +25%" },
+      { mode: "shade", t: 0.50, label: "黒 +50%" }
+    ];
+  }
+
+  return steps.map((step) => {
+    const newL =
+      step.mode === "tint"
+        ? l + (1.0 - l) * step.t
+        : l * (1.0 - step.t);
+    const clampedL = Math.max(0, Math.min(1, newL));
+    const rgb = hslToRgb(h, s, clampedL);
+    return {
+      hex: rgbToHex(rgb.r, rgb.g, rgb.b),
+      label: step.label
+    };
+  });
+}
+
+// 現在のテーマの基本11色を取得
+function getCurrentBaseThemeColors() {
+  const base = state.themesData.baseColors || ["#FFFFFF", "#000000"];
+  const themeColors = state.themesData.themes[state.selectedThemeIndex]?.colors || [];
+  return [...base, ...themeColors].map((c) => c.toUpperCase());
+}
+
+/**
+ * PowerPoint本家風 6行マトリクスDOMを生成する共通ビルダー
+ * options: { selectedHex, onHover(hex, desc), onSelect(hex) }
+ */
+function buildPowerPointMatrixElement(options) {
+  const wrap = document.createElement("div");
+  wrap.className = "ppt-matrix-wrap";
+
+  const baseColors = getCurrentBaseThemeColors();
+  const baseRow = document.createElement("div");
+  baseRow.className = "ppt-base-row";
+  baseRow.style.gridTemplateColumns = `repeat(${baseColors.length}, 22px)`;
+
+  const shadesGrid = document.createElement("div");
+  shadesGrid.className = "ppt-shades-grid";
+  shadesGrid.style.gridTemplateColumns = `repeat(${baseColors.length}, 22px)`;
+
+  baseColors.forEach((hex) => {
+    // 1行目: 基本色セル
+    const baseCell = document.createElement("button");
+    baseCell.type = "button";
+    baseCell.className = "ppt-cell";
+    baseCell.style.backgroundColor = hex;
+    baseCell.title = `${hex} (基本色)`;
+    if (options.selectedHex && options.selectedHex.toUpperCase() === hex) {
+      baseCell.classList.add("is-selected");
+    }
+
+    baseCell.addEventListener("mouseenter", () => {
+      options.onHover?.(hex, `${hex} (基本色)`);
+    });
+    baseCell.addEventListener("click", () => {
+      options.onSelect?.(hex);
+    });
+    baseRow.appendChild(baseCell);
+
+    // 2〜6行目: 5段階濃淡カラム
+    const col = document.createElement("div");
+    col.className = "ppt-shade-col";
+    const shades = generateFiveShadesForColor(hex);
+
+    shades.forEach((shade) => {
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "ppt-cell";
+      cell.style.backgroundColor = shade.hex;
+      cell.title = `${shade.hex} (${shade.label})`;
+      if (options.selectedHex && options.selectedHex.toUpperCase() === shade.hex) {
+        cell.classList.add("is-selected");
+      }
+
+      cell.addEventListener("mouseenter", () => {
+        options.onHover?.(shade.hex, `${shade.hex} (${shade.label})`);
+      });
+      cell.addEventListener("click", () => {
+        options.onSelect?.(shade.hex);
+      });
+      col.appendChild(cell);
+    });
+
+    shadesGrid.appendChild(col);
+  });
+
+  wrap.appendChild(baseRow);
+  wrap.appendChild(shadesGrid);
+  return wrap;
+}
+
+// ==========================================
+// STEP 1: テーマ選択＆パレット描画
+// ==========================================
 function initThemeSelector() {
   const select = document.getElementById("themeSelect");
   select.innerHTML = "";
@@ -69,30 +259,28 @@ function initThemeSelector() {
   select.addEventListener("change", (e) => {
     state.selectedThemeIndex = Number(e.target.value);
     renderPalettes();
-    renderAllRules();
+    closePalettePopover();
   });
 }
 
-// 現在利用可能な全パレット色を取得
-function getAvailablePaletteColors() {
-  const base = state.themesData.baseColors || ["#FFFFFF", "#000000"];
-  const themeColors = state.themesData.themes[state.selectedThemeIndex]?.colors || [];
-  return [...base, ...themeColors, ...state.customColors];
-}
-
-// パレットチップ描画
 function renderPalettes() {
-  const themePaletteEl = document.getElementById("themePalette");
-  themePaletteEl.innerHTML = "";
+  const matrixContainer = document.getElementById("themeMatrixContainer");
+  const hoverInfoEl = document.getElementById("step1HoverInfo");
+  matrixContainer.innerHTML = "";
 
-  const base = state.themesData.baseColors || ["#FFFFFF", "#000000"];
-  const themeColors = state.themesData.themes[state.selectedThemeIndex]?.colors || [];
-  const mainColors = [...base, ...themeColors];
-
-  mainColors.forEach((hex) => {
-    themePaletteEl.appendChild(createSwatchChip(hex, false));
+  const matrixEl = buildPowerPointMatrixElement({
+    selectedHex: null,
+    onHover: (hex, desc) => {
+      hoverInfoEl.textContent = desc;
+    },
+    onSelect: (hex) => {
+      navigator.clipboard?.writeText(hex);
+      hoverInfoEl.textContent = `${hex} をコピーしました！`;
+    }
   });
+  matrixContainer.appendChild(matrixEl);
 
+  // マイパレット描画
   const customGroup = document.getElementById("customPaletteGroup");
   const customPaletteEl = document.getElementById("customPalette");
   customPaletteEl.innerHTML = "";
@@ -138,7 +326,6 @@ function createSwatchChip(hex, removable) {
     rm.addEventListener("click", () => {
       state.customColors = state.customColors.filter((c) => c !== hex);
       renderPalettes();
-      renderAllRules();
     });
     chip.appendChild(rm);
   }
@@ -149,11 +336,10 @@ function createSwatchChip(hex, removable) {
 function addCustomColorToPalette(hex) {
   const normalized = normalizeHex(hex);
   if (!normalized) return false;
-  const existing = getAvailablePaletteColors().map((c) => c.toUpperCase());
+  const existing = state.customColors.map((c) => c.toUpperCase());
   if (!existing.includes(normalized)) {
     state.customColors.push(normalized);
     renderPalettes();
-    renderAllRules();
     return true;
   }
   return false;
@@ -210,6 +396,7 @@ function initColorAdderAndModal() {
   const addedMsg = document.getElementById("addedFeedbackMsg");
 
   function openModal() {
+    closePalettePopover();
     modal.hidden = false;
   }
 
@@ -220,12 +407,15 @@ function initColorAdderAndModal() {
   openModalBtn.addEventListener("click", openModal);
   closeModalBtn.addEventListener("click", closeModal);
 
-  // 背景クリックやEscキーでモーダルを閉じる
   modal.addEventListener("click", (e) => {
     if (e.target === modal) closeModal();
   });
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !modal.hidden) closeModal();
+    if (e.key === "Escape") {
+      if (!modal.hidden) closeModal();
+      closePalettePopover();
+    }
   });
 
   selectNewImageBtn.addEventListener("click", () => fileInput.click());
@@ -235,7 +425,6 @@ function initColorAdderAndModal() {
     if (e.target.files?.[0]) loadImageToCanvas(e.target.files[0]);
   });
 
-  // ドラッグ＆ドロップ対応
   const modalBody = document.getElementById("modalBody");
   modalBody.addEventListener("dragover", (e) => {
     e.preventDefault();
@@ -280,14 +469,13 @@ function initColorAdderAndModal() {
         modalDropZone.hidden = true;
         scrollArea.hidden = false;
         toggleZoomBtn.hidden = false;
-        setZoomMode(false); // 最初は画面フィット表示
+        setZoomMode(false);
       };
       img.src = ev.target.result;
     };
     reader.readAsDataURL(file);
   }
 
-  // 画面フィット / 原寸大(100%) 切り替え
   function setZoomMode(isActual) {
     state.isActualZoom = isActual;
     if (isActual) {
@@ -307,7 +495,6 @@ function initColorAdderAndModal() {
     setZoomMode(!state.isActualZoom);
   });
 
-  // Canvasクリックで色取得
   canvas.addEventListener("click", (e) => {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
@@ -324,7 +511,6 @@ function initColorAdderAndModal() {
     addedMsg.hidden = true;
   });
 
-  // パレットに追加（モーダルを閉じずに連続取得可能）
   addPickedBtn.addEventListener("click", () => {
     if (state.pickedHex) {
       addCustomColorToPalette(state.pickedHex);
@@ -334,6 +520,200 @@ function initColorAdderAndModal() {
       }, 1500);
     }
   });
+}
+
+// ==========================================
+// PowerPoint本家風 ミニパレット・ポップアップ制御
+// ==========================================
+function initPalettePopover() {
+  const popover = document.getElementById("floatingPalettePopover");
+  const customPickerBtn = document.getElementById("popoverCustomPickerBtn");
+  const anyColorBtn = document.getElementById("popoverAnyColorBtn");
+
+  // ポップアップ外クリックで閉じる
+  document.addEventListener("click", (e) => {
+    if (popover.hidden) return;
+    if (popover.contains(e.target)) return;
+    if (e.target.closest(".btn-color-trigger")) return;
+    closePalettePopover();
+  });
+
+  // スクロール時に位置ズレを防ぐため閉じる
+  window.addEventListener("resize", closePalettePopover);
+
+  // 「自由色指定（カラーピッカー）」クリック時
+  customPickerBtn.addEventListener("click", () => {
+    const target = state.activePopoverTarget;
+    if (!target) return;
+    const rule = state.rules[target.category].find((r) => r.id === target.ruleId);
+    if (!rule) return;
+
+    if (target.side === "from") {
+      rule.fromType = "custom";
+    } else {
+      rule.toType = "custom";
+    }
+
+    closePalettePopover();
+    renderCategoryRules(target.category, `${target.category}RulesList`);
+    generateVBA();
+
+    // 再描画された行のカラーピッカーを自動的に開く
+    const row = document.querySelector(`.rule-row[data-category="${target.category}"][data-id="${target.ruleId}"]`);
+    const picker = row?.querySelector(`.${target.side}-picker`);
+    if (picker) {
+      setTimeout(() => picker.click(), 30);
+    }
+  });
+
+  // 「すべての色（色を問わない）」クリック時（変更前のみ）
+  anyColorBtn.addEventListener("click", () => {
+    const target = state.activePopoverTarget;
+    if (!target || target.side !== "from") return;
+    const rule = state.rules[target.category].find((r) => r.id === target.ruleId);
+    if (!rule) return;
+
+    rule.fromType = "any";
+    closePalettePopover();
+    renderCategoryRules(target.category, `${target.category}RulesList`);
+    generateVBA();
+  });
+}
+
+function openPalettePopover(category, ruleId, side, triggerBtn) {
+  const popover = document.getElementById("floatingPalettePopover");
+
+  // 同じボタンを再クリックした場合はトグルで閉じる
+  if (
+    !popover.hidden &&
+    state.activePopoverTarget &&
+    state.activePopoverTarget.category === category &&
+    state.activePopoverTarget.ruleId === ruleId &&
+    state.activePopoverTarget.side === side
+  ) {
+    closePalettePopover();
+    return;
+  }
+
+  // 他の開いていたボタンのハイライト解除
+  document.querySelectorAll(".btn-color-trigger.is-open").forEach((b) => b.classList.remove("is-open"));
+  triggerBtn.classList.add("is-open");
+
+  state.activePopoverTarget = { category, ruleId, side, triggerBtn };
+
+  const rule = state.rules[category].find((r) => r.id === ruleId);
+  const currentHex =
+    side === "from"
+      ? rule.fromType === "palette" || rule.fromType === "custom"
+        ? rule.fromHex
+        : null
+      : rule.toType === "palette" || rule.toType === "custom"
+      ? rule.toHex
+      : null;
+
+  // ステータスバー初期化
+  const hoverDot = document.getElementById("popoverHoverDot");
+  const hoverText = document.getElementById("popoverHoverText");
+  hoverDot.style.backgroundColor = currentHex || "transparent";
+  hoverText.textContent = currentHex ? `現在選択中: ${currentHex}` : "色を選択してください";
+
+  // テーマ色6行マトリクス描画
+  const matrixWrap = document.getElementById("popoverThemeMatrix");
+  matrixWrap.innerHTML = "";
+  const matrixEl = buildPowerPointMatrixElement({
+    selectedHex: currentHex,
+    onHover: (hex, desc) => {
+      hoverDot.style.backgroundColor = hex;
+      hoverText.textContent = desc;
+    },
+    onSelect: (hex) => {
+      applyColorToRule(category, ruleId, side, "palette", hex);
+      closePalettePopover();
+    }
+  });
+  matrixWrap.appendChild(matrixEl);
+
+  // マイパレット描画
+  const customSection = document.getElementById("popoverCustomSection");
+  const customSwatches = document.getElementById("popoverCustomSwatches");
+  customSwatches.innerHTML = "";
+  if (state.customColors.length > 0) {
+    customSection.hidden = false;
+    state.customColors.forEach((hex) => {
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "popover-custom-cell";
+      cell.style.backgroundColor = hex;
+      cell.title = `${hex} (追加した色)`;
+      if (currentHex && currentHex.toUpperCase() === hex.toUpperCase()) {
+        cell.classList.add("is-selected");
+      }
+      cell.addEventListener("mouseenter", () => {
+        hoverDot.style.backgroundColor = hex;
+        hoverText.textContent = `${hex} (マイパレット)`;
+      });
+      cell.addEventListener("click", () => {
+        applyColorToRule(category, ruleId, side, "palette", hex);
+        closePalettePopover();
+      });
+      customSwatches.appendChild(cell);
+    });
+  } else {
+    customSection.hidden = true;
+  }
+
+  // 「すべての色」ボタンの表示切り替え（変更前のみ）
+  const anyColorBtn = document.getElementById("popoverAnyColorBtn");
+  if (side === "from") {
+    anyColorBtn.hidden = false;
+    anyColorBtn.textContent =
+      category === "bg" ? "🌐 すべての背景（色を問わない）" : "🌐 すべての色（色を問わない）";
+  } else {
+    anyColorBtn.hidden = true;
+  }
+
+  // ポップアップ表示＆画面端はみ出し補正
+  popover.hidden = false;
+  const btnRect = triggerBtn.getBoundingClientRect();
+  const popRect = popover.getBoundingClientRect();
+
+  let top = btnRect.bottom + 6;
+  let left = btnRect.left;
+
+  // 右端からはみ出す場合
+  if (left + popRect.width > window.innerWidth - 12) {
+    left = Math.max(12, window.innerWidth - popRect.width - 12);
+  }
+  // 下端からはみ出す場合はボタンの上に表示
+  if (top + popRect.height > window.innerHeight - 12) {
+    top = Math.max(12, btnRect.top - popRect.height - 6);
+  }
+
+  popover.style.top = `${top}px`;
+  popover.style.left = `${left}px`;
+}
+
+function closePalettePopover() {
+  const popover = document.getElementById("floatingPalettePopover");
+  popover.hidden = true;
+  document.querySelectorAll(".btn-color-trigger.is-open").forEach((b) => b.classList.remove("is-open"));
+  state.activePopoverTarget = null;
+}
+
+function applyColorToRule(category, ruleId, side, type, hex) {
+  const rule = state.rules[category].find((r) => r.id === ruleId);
+  if (!rule) return;
+
+  if (side === "from") {
+    rule.fromType = type;
+    if (hex) rule.fromHex = hex.toUpperCase();
+  } else {
+    rule.toType = type;
+    if (hex) rule.toHex = hex.toUpperCase();
+  }
+
+  renderCategoryRules(category, `${category}RulesList`);
+  generateVBA();
 }
 
 // ==========================================
@@ -374,8 +754,8 @@ function renderCategoryRules(category, containerId) {
       row.appendChild(targetSel);
     }
 
-    // 変更前の色
-    row.appendChild(createColorSelector(category, rule, "from"));
+    // 変更前の色（ミニパレット起動ボタン）
+    row.appendChild(createColorTriggerControl(category, rule, "from"));
 
     // 矢印
     const arrow = document.createElement("span");
@@ -383,8 +763,8 @@ function renderCategoryRules(category, containerId) {
     arrow.textContent = "→";
     row.appendChild(arrow);
 
-    // 変更後の色
-    row.appendChild(createColorSelector(category, rule, "to"));
+    // 変更後の色（ミニパレット起動ボタン）
+    row.appendChild(createColorTriggerControl(category, rule, "to"));
 
     // ページ範囲指定
     const rangeGroup = document.createElement("div");
@@ -417,118 +797,62 @@ function renderCategoryRules(category, containerId) {
   });
 }
 
-// 色選択ドロップダウン＋プレビュードット生成（ざっくり色域なし）
-function createColorSelector(category, rule, side) {
+// ミニパレット起動ボタン＋自由ピッカーの生成
+function createColorTriggerControl(category, rule, side) {
   const wrap = document.createElement("div");
-  wrap.className = "color-select-wrap";
+  wrap.className = "color-trigger-wrap";
 
-  const dot = document.createElement("span");
-  dot.className = "live-dot";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn-color-trigger";
 
-  const select = document.createElement("select");
-  select.className = `rule-select ${side}-select`;
+  const left = document.createElement("span");
+  left.className = "trigger-left";
 
-  const paletteColors = getAvailablePaletteColors();
+  const swatch = document.createElement("span");
+  swatch.className = "trigger-swatch";
 
-  if (side === "from") {
-    // プレースホルダー（未選択）
-    const placeholderOpt = document.createElement("option");
-    placeholderOpt.value = "";
-    placeholderOpt.textContent = "-- 変更前の色を選択 --";
-    select.appendChild(placeholderOpt);
+  const label = document.createElement("span");
+  label.className = "trigger-label";
 
-    // 全体指定オプション
-    const anyOpt = document.createElement("option");
-    anyOpt.value = "any";
-    anyOpt.textContent = category === "bg" ? "すべての背景（色を問わない）" : "すべての色（色を問わない）";
-    select.appendChild(anyOpt);
+  const type = side === "from" ? rule.fromType : rule.toType;
+  const hex = side === "from" ? rule.fromHex : rule.toHex;
 
-    // パレット色グループ
-    const palGroup = document.createElement("optgroup");
-    palGroup.label = "パレットの色を指定";
-    paletteColors.forEach((hex) => {
-      const opt = document.createElement("option");
-      opt.value = `hex:${hex.toUpperCase()}`;
-      opt.textContent = hex.toUpperCase();
-      palGroup.appendChild(opt);
-    });
-    select.appendChild(palGroup);
-
-    // 自由色指定
-    const customOpt = document.createElement("option");
-    customOpt.value = "custom";
-    customOpt.textContent = "自由色指定（ピッカー）";
-    select.appendChild(customOpt);
-
-    // 選択値の復元
-    if (rule.fromType === "") {
-      select.value = "";
-      dot.style.backgroundColor = "transparent";
-    } else if (rule.fromType === "any") {
-      select.value = "any";
-      dot.style.backgroundColor = "transparent";
-    } else if (rule.fromType === "custom") {
-      select.value = "custom";
-      dot.style.backgroundColor = rule.fromHex;
-    } else if (rule.fromType === "palette") {
-      select.value = `hex:${rule.fromHex.toUpperCase()}`;
-      if (!select.value) {
-        select.value = "custom";
-        rule.fromType = "custom";
-      }
-      dot.style.backgroundColor = rule.fromHex;
-    }
+  if (type === "") {
+    swatch.classList.add("is-empty");
+    label.classList.add("is-placeholder");
+    label.textContent = side === "from" ? "変更前の色を選択" : "変更後の色を選択";
+  } else if (type === "any") {
+    swatch.classList.add("is-any");
+    label.textContent = category === "bg" ? "すべての背景" : "すべての色";
   } else {
-    // プレースホルダー（未選択）
-    const placeholderOpt = document.createElement("option");
-    placeholderOpt.value = "";
-    placeholderOpt.textContent = "-- 変更後の色を選択 --";
-    select.appendChild(placeholderOpt);
-
-    // パレット色グループ
-    const palGroup = document.createElement("optgroup");
-    palGroup.label = "テーマ・マイパレットから選択";
-    paletteColors.forEach((hex) => {
-      const opt = document.createElement("option");
-      opt.value = `hex:${hex.toUpperCase()}`;
-      opt.textContent = hex.toUpperCase();
-      palGroup.appendChild(opt);
-    });
-    select.appendChild(palGroup);
-
-    // 自由色指定
-    const customOpt = document.createElement("option");
-    customOpt.value = "custom";
-    customOpt.textContent = "自由色指定（ピッカー）";
-    select.appendChild(customOpt);
-
-    // 選択値の復元
-    if (rule.toType === "") {
-      select.value = "";
-      dot.style.backgroundColor = "transparent";
-    } else if (rule.toType === "custom") {
-      select.value = "custom";
-      dot.style.backgroundColor = rule.toHex;
-    } else if (rule.toType === "palette") {
-      select.value = `hex:${rule.toHex.toUpperCase()}`;
-      if (!select.value) {
-        select.value = "custom";
-        rule.toType = "custom";
-      }
-      dot.style.backgroundColor = rule.toHex;
-    }
+    swatch.style.backgroundColor = hex;
+    label.classList.add("is-hex");
+    label.textContent = hex.toUpperCase();
   }
 
-  wrap.appendChild(dot);
-  wrap.appendChild(select);
+  const caret = document.createElement("span");
+  caret.className = "trigger-caret";
+  caret.textContent = "▼";
+
+  left.appendChild(swatch);
+  left.appendChild(label);
+  btn.appendChild(left);
+  btn.appendChild(caret);
+
+  btn.addEventListener("click", () => {
+    openPalettePopover(category, rule.id, side, btn);
+  });
+
+  wrap.appendChild(btn);
 
   // 自由色指定が選ばれている場合はカラーピッカーを横に添える
-  const isCustom = (side === "from" && rule.fromType === "custom") || (side === "to" && rule.toType === "custom");
-  if (isCustom) {
+  if (type === "custom") {
     const picker = document.createElement("input");
     picker.type = "color";
     picker.className = `inline-picker ${side}-picker`;
-    picker.value = side === "from" ? rule.fromHex : rule.toHex;
+    picker.value = hex;
+    picker.title = "カラーピッカーで微調整";
     wrap.appendChild(picker);
   }
 
@@ -537,7 +861,6 @@ function createColorSelector(category, rule, side) {
 
 // ルールの追加・変更・削除イベント
 function initRuleEvents() {
-  // 追加ボタン（未選択の空枠を追加）
   document.querySelectorAll(".btn-add-rule").forEach((btn) => {
     btn.addEventListener("click", () => {
       const cat = btn.dataset.category;
@@ -558,7 +881,6 @@ function initRuleEvents() {
     });
   });
 
-  // 各リスト内の変更イベント
   ["bgRulesList", "textRulesList", "shapeRulesList"].forEach((listId) => {
     const listEl = document.getElementById(listId);
 
@@ -572,24 +894,6 @@ function initRuleEvents() {
 
       if (e.target.classList.contains("shape-target-select")) {
         rule.shapeTarget = e.target.value;
-      } else if (e.target.classList.contains("from-select")) {
-        const val = e.target.value;
-        if (val.startsWith("hex:")) {
-          rule.fromType = "palette";
-          rule.fromHex = val.replace("hex:", "");
-        } else {
-          rule.fromType = val; // "", "any", "custom"
-        }
-        renderCategoryRules(cat, listId);
-      } else if (e.target.classList.contains("to-select")) {
-        const val = e.target.value;
-        if (val.startsWith("hex:")) {
-          rule.toType = "palette";
-          rule.toHex = val.replace("hex:", "");
-        } else {
-          rule.toType = val; // "", "custom"
-        }
-        renderCategoryRules(cat, listId);
       } else if (e.target.type === "radio") {
         rule.rangeMode = e.target.value;
         renderCategoryRules(cat, listId);
@@ -612,11 +916,15 @@ function initRuleEvents() {
 
       if (e.target.classList.contains("from-picker")) {
         rule.fromHex = e.target.value.toUpperCase();
-        row.querySelector(".from-select").previousElementSibling.style.backgroundColor = rule.fromHex;
+        const wrap = e.target.closest(".color-trigger-wrap");
+        wrap.querySelector(".trigger-swatch").style.backgroundColor = rule.fromHex;
+        wrap.querySelector(".trigger-label").textContent = rule.fromHex;
         generateVBA();
       } else if (e.target.classList.contains("to-picker")) {
         rule.toHex = e.target.value.toUpperCase();
-        row.querySelector(".to-select").previousElementSibling.style.backgroundColor = rule.toHex;
+        const wrap = e.target.closest(".color-trigger-wrap");
+        wrap.querySelector(".trigger-swatch").style.backgroundColor = rule.toHex;
+        wrap.querySelector(".trigger-label").textContent = rule.toHex;
         generateVBA();
       }
     });
@@ -673,7 +981,6 @@ function generateVBA() {
   const removeAnimation = document.getElementById("optRemoveAnimation").checked;
   const tolerance = Number(document.getElementById("optTolerance").value);
 
-  // 「変更前」と「変更後」の両方が選択されている有効ルールのみ抽出
   const validBgRules = state.rules.bg.filter((r) => r.fromType !== "" && r.toType !== "");
   const validTextRules = state.rules.text.filter((r) => r.fromType !== "" && r.toType !== "");
   const validShapeRules = state.rules.shape.filter((r) => r.fromType !== "" && r.toType !== "");

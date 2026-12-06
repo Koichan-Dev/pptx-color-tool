@@ -18,7 +18,7 @@
       <p class="subtitle">VBAを使ってPowerPointの色操作を一括で行うためのジェネレーター。</p>
       <div class="caution-banner">
         <span class="caution-icon">⚠️</span>
-        <span>検証済みではありますが使用は自己責任でお願いします（必ず元ファイルの複製でお試しください）</span>
+        <span>検証済みではありますが使用は自己責任でお願いします（念のため元ファイルの複製でお試しください）</span>
       </div>
     </div>
   </header>
@@ -31,18 +31,21 @@
         <span class="step-badge">STEP 1</span>
         <h2>色選択のPowerPointカラー選択</h2>
       </div>
-      <p class="step-desc">使いたい公式テーマを選ぶとカラーパレットが切り替わります。足りない色は下の「＋ 色追加」から自由に増やせます。</p>
+      <p class="step-desc">使いたい公式テーマを選ぶと、基本色と5段階の濃淡パレットが自動生成されます。足りない色は下の「＋ 色追加」から増やせます。</p>
 
       <div class="theme-selector-row">
         <label for="themeSelect" class="field-label">色定義プルダウン：</label>
         <select id="themeSelect" class="select-input"></select>
       </div>
 
-      <!-- テーマパレット表示 -->
+      <!-- PowerPoint本家風テーマパレット表示 -->
       <div class="palette-box">
         <div class="palette-group">
-          <span class="palette-group-title">テーマパレット（クリックでHEXコピー）</span>
-          <div id="themePalette" class="swatch-list"></div>
+          <div class="palette-group-header">
+            <span class="palette-group-title">テーマの色（クリックでHEXコピー）</span>
+            <span id="step1HoverInfo" class="palette-hover-info">色の上にカーソルを合わせると詳細を表示</span>
+          </div>
+          <div id="themeMatrixContainer" class="ppt-matrix-wrap"></div>
         </div>
 
         <div class="palette-group" id="customPaletteGroup" style="display: none;">
@@ -54,7 +57,7 @@
       <!-- 色追加アコーディオントリガー -->
       <div class="accordion-wrapper">
         <button type="button" id="toggleColorAdderBtn" class="btn-outline-accent" aria-expanded="false">
-          <span id="toggleIcon">＋</span> 色追加（カラーピッカー・画像スポイト）
+          <span id="toggleIcon">＋</span> 色追加（カラーピッカー・画像スポイト。色がこのリストに入っていない場合に使います）
         </button>
 
         <!-- 下に開く色追加エリア -->
@@ -62,8 +65,8 @@
           <div class="adder-grid">
             <!-- ① カラーピッカー / HEX直接入力 -->
             <div class="adder-subbox">
-              <h3>① カラーピッカー / HEX入力</h3>
-              <p class="small-note">色を選ぶか、#から始まるカラーコードを入力して追加します。</p>
+              <h3>#1 カラーピッカー / HEX入力</h3>
+              <p class="small-note">色を選ぶか、#から始まるHEXカラーコードを入力して追加します。</p>
               <div class="picker-controls">
                 <input type="color" id="customColorPicker" value="#00509D" title="色を選択">
                 <input type="text" id="customHexInput" value="#00509D" maxlength="7" placeholder="#000000" class="text-input hex-box">
@@ -73,8 +76,8 @@
 
             <!-- ② 画像スポイト起動ボタン -->
             <div class="adder-subbox">
-              <h3>② 画像スポイト（スクショから色を取得）</h3>
-              <p class="small-note">スライドのスクショを大きな画面で開いて、クリックした場所の色を吸い取ります。</p>
+              <h3>#2 画像スポイト（スクショから色を取得）</h3>
+              <p class="small-note">スライドのスクショを大きな画面で開いて、クリックした好きな場所の色を吸い取り使用します。</p>
               <div class="eyedropper-launch-area">
                 <button type="button" id="openEyedropperModalBtn" class="btn-outline-dark">
                   💉 画像を開いてスポイトを起動
@@ -95,7 +98,7 @@
         <span class="step-badge">STEP 2</span>
         <h2>一括変更ルールの設定</h2>
       </div>
-      <p class="step-desc">「変更前の色」と「変更後の色」、対象ページを指定します。上から順に判定されます。</p>
+      <p class="step-desc">色ボタンを押すとパレットが開きます。「変更前」と「変更後」、対象ページを指定してください。</p>
 
       <!-- 1. 背景色 -->
       <div class="rule-section">
@@ -156,7 +159,7 @@
         <span class="step-badge">STEP 3</span>
         <h2>VBAコードの生成・コピー</h2>
       </div>
-      <p class="step-desc">設定に合わせて自動生成されたコードです。コピーしてPowerPointに貼り付けてください。</p>
+      <p class="step-desc">設定に合わせて自動生成されたVBAコードです。コピーしてPowerPointで使用します。</p>
 
       <div class="code-container">
         <textarea id="vbaOutput" class="vba-textarea" readonly spellcheck="false"></textarea>
@@ -171,7 +174,7 @@
         <div id="guideLinkBox" class="guide-link-box" hidden>
           <p class="guide-link-msg">コードをクリップボードにコピーしました！次の手順はこちらで確認できます：</p>
           <a href="./GUIDE.md" target="_blank" rel="noopener noreferrer" class="btn-guide-link">
-            📖 このコードの使い方（GUIDE.md）を開く ↗
+            📖 このコードの使い方を開く ↗
           </a>
         </div>
       </div>
@@ -184,6 +187,33 @@
       <p>pptx-color-tool | <a href="./GUIDE.md">操作ガイド</a></p>
     </div>
   </footer>
+
+  <!-- PowerPoint本家風 ミニパレット・ポップアップ（共通フローティング） -->
+  <div id="floatingPalettePopover" class="palette-popover" hidden role="dialog" aria-label="色選択パレット">
+    <div class="popover-section">
+      <div class="popover-title">テーマの色</div>
+      <div id="popoverThemeMatrix" class="ppt-matrix-wrap"></div>
+    </div>
+
+    <div id="popoverCustomSection" class="popover-section" hidden>
+      <div class="popover-title">追加した色（マイパレット）</div>
+      <div id="popoverCustomSwatches" class="popover-custom-grid"></div>
+    </div>
+
+    <div class="popover-status-bar">
+      <span id="popoverHoverDot" class="popover-hover-dot"></span>
+      <span id="popoverHoverText" class="popover-hover-text">色を選択してください</span>
+    </div>
+
+    <div class="popover-actions">
+      <button type="button" id="popoverCustomPickerBtn" class="popover-action-btn">
+        🎨 自由色指定（カラーピッカー）
+      </button>
+      <button type="button" id="popoverAnyColorBtn" class="popover-action-btn" hidden>
+        🌐 すべての色（色を問わない）
+      </button>
+    </div>
+  </div>
 
   <!-- 画像スポイト用モーダル（画面全体にかぶせるポップアップ） -->
   <div id="eyedropperModal" class="modal-overlay" hidden>

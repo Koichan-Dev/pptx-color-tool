@@ -2,6 +2,7 @@
   --ppt-primary: #b7472a;
   --ppt-primary-dark: #96361e;
   --ppt-primary-light: #fdf3f0;
+  --ppt-hover-orange: #f26522;
   --bg-page: #f4f5f7;
   --bg-card: #ffffff;
   --text-main: #1f2937;
@@ -27,7 +28,7 @@ body {
 }
 
 .container {
-  max-width: 880px;
+  max-width: 900px;
   margin: 0 auto;
   padding: 0 16px;
 }
@@ -164,21 +165,90 @@ body {
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-.palette-group-title {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-muted);
+.palette-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
+.palette-group-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.palette-hover-info {
+  font-size: 0.8rem;
+  font-family: monospace;
+  color: var(--text-muted);
+  background: #fff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-light);
+}
+
+/* ==========================================
+   PowerPoint本家風 6行マトリクス（基本色＋5段階濃淡）
+   ========================================== */
+.ppt-matrix-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: none;
+}
+
+.ppt-base-row {
+  display: grid;
+  grid-template-columns: repeat(11, 22px);
+  gap: 4px;
+}
+
+.ppt-shades-grid {
+  display: grid;
+  grid-template-columns: repeat(11, 22px);
+  gap: 0 4px;
+}
+
+.ppt-shade-col {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+
+.ppt-cell {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  position: relative;
+  outline: none;
+  display: block;
+}
+
+.ppt-base-row .ppt-cell {
+  border: 1px solid rgba(0, 0, 0, 0.22);
+}
+
+/* 本家PowerPoint風のオレンジ二重枠ホバー＆選択演出 */
+.ppt-cell:hover,
+.ppt-cell.is-selected {
+  z-index: 2;
+  box-shadow: inset 0 0 0 1.5px #ffffff, 0 0 0 2px var(--ppt-hover-orange);
+}
+
+/* マイパレットチップ */
 .swatch-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 6px;
 }
 
 .swatch-chip {
@@ -203,7 +273,7 @@ body {
 .swatch-dot {
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: 3px;
   border: 1px solid rgba(0, 0, 0, 0.25);
   display: inline-block;
   flex-shrink: 0;
@@ -398,22 +468,6 @@ input[type="color"] {
   min-width: 54px;
 }
 
-.color-select-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.live-dot {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid rgba(0,0,0,0.3);
-  display: inline-block;
-  flex-shrink: 0;
-  background-color: transparent;
-}
-
 .rule-select {
   padding: 6px 8px;
   border: 1px solid var(--border-color);
@@ -422,9 +476,86 @@ input[type="color"] {
   background-color: #fff;
 }
 
+/* ミニパレット起動ボタン（カスタム色選択トリガー） */
+.color-trigger-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-color-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background-color: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  padding: 5px 10px;
+  font-size: 0.84rem;
+  color: var(--text-main);
+  cursor: pointer;
+  min-width: 158px;
+  justify-content: space-between;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.btn-color-trigger:hover,
+.btn-color-trigger.is-open {
+  border-color: var(--ppt-primary);
+  box-shadow: 0 0 0 2px rgba(183, 71, 42, 0.15);
+}
+
+.trigger-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trigger-swatch {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.trigger-swatch.is-empty {
+  background: repeating-linear-gradient(
+    45deg,
+    #f3f4f6,
+    #f3f4f6 3px,
+    #e5e7eb 3px,
+    #e5e7eb 6px
+  );
+}
+
+.trigger-swatch.is-any {
+  background: conic-gradient(#ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444);
+}
+
+.trigger-label {
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.trigger-label.is-hex {
+  font-family: monospace;
+  font-weight: 600;
+}
+
+.trigger-label.is-placeholder {
+  color: var(--text-muted);
+}
+
+.trigger-caret {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
 .inline-picker {
   width: 30px !important;
-  height: 28px !important;
+  height: 30px !important;
   padding: 1px !important;
 }
 
@@ -496,6 +627,105 @@ input[type="color"] {
   border-color: var(--ppt-primary);
   color: var(--ppt-primary);
   background-color: var(--ppt-primary-light);
+}
+
+/* ==========================================
+   PowerPoint本家風 ミニパレット・ポップアップ
+   ========================================== */
+.palette-popover {
+  position: fixed;
+  z-index: 900;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  padding: 12px;
+  width: 312px;
+  animation: fadeIn 0.12s ease-out;
+}
+
+.popover-section {
+  margin-bottom: 10px;
+}
+
+.popover-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+  background-color: #f1f5f9;
+  padding: 3px 8px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+}
+
+.popover-custom-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.popover-custom-cell {
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  padding: 0;
+  cursor: pointer;
+}
+
+.popover-custom-cell:hover,
+.popover-custom-cell.is-selected {
+  box-shadow: inset 0 0 0 1.5px #ffffff, 0 0 0 2px var(--ppt-hover-orange);
+}
+
+.popover-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  margin-bottom: 8px;
+  font-size: 0.76rem;
+  font-family: monospace;
+  color: #334155;
+}
+
+.popover-hover-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  background-color: transparent;
+  flex-shrink: 0;
+}
+
+.popover-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 8px;
+}
+
+.popover-action-btn {
+  width: 100%;
+  text-align: left;
+  background-color: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.popover-action-btn:hover {
+  background-color: var(--ppt-primary-light);
+  border-color: var(--ppt-primary);
+  color: var(--ppt-primary);
 }
 
 /* オプション枠 */
