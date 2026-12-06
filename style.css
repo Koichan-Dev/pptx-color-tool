@@ -313,90 +313,48 @@ input[type="color"] {
   color: #fff;
   border: none;
   border-radius: 6px;
-  padding: 8px 12px;
+  padding: 8px 14px;
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.btn-primary-sm:hover {
+.btn-primary-sm:hover:not(:disabled) {
   background-color: var(--ppt-primary-dark);
 }
 
-/* 画像スポイト */
-.drop-zone {
-  border: 2px dashed var(--border-color);
-  border-radius: 8px;
-  padding: 16px;
-  text-align: center;
-  background-color: #f9fafb;
-  cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
+.btn-primary-sm:disabled {
+  background-color: #d1d5db;
+  cursor: not-allowed;
 }
 
-.drop-zone:hover, .drop-zone.drag-over {
-  border-color: var(--ppt-primary);
-  background-color: var(--ppt-primary-light);
+.eyedropper-launch-area {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
-#dropZonePrompt {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.canvas-wrapper {
-  position: relative;
-  display: inline-block;
-  max-width: 100%;
-}
-
-#eyedropperCanvas {
-  max-width: 100%;
-  max-height: 220px;
-  border-radius: 4px;
-  border: 1px solid var(--border-color);
-  cursor: crosshair;
-  display: block;
-}
-
-.btn-clear-img {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  background: rgba(0, 0, 0, 0.7);
+.btn-outline-dark {
+  background-color: #1f2937;
   color: #fff;
   border: none;
-  border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  cursor: pointer;
-  font-weight: bold;
-}
-
-.picked-result-bar {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #f3f4f6;
-  padding: 6px 10px;
   border-radius: 6px;
+  padding: 9px 16px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s;
 }
 
-.picked-preview {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
-  border: 1px solid rgba(0,0,0,0.3);
+.btn-outline-dark:hover {
+  background-color: #374151;
 }
 
-.picked-hex {
-  font-family: monospace;
-  font-weight: 700;
-  font-size: 0.9rem;
-  flex-grow: 1;
+.shortcut-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
 }
 
 /* STEP 2: ルールセクション */
@@ -453,6 +411,7 @@ input[type="color"] {
   border: 1px solid rgba(0,0,0,0.3);
   display: inline-block;
   flex-shrink: 0;
+  background-color: transparent;
 }
 
 .rule-select {
@@ -663,6 +622,200 @@ input[type="color"] {
 
 .site-footer a {
   color: var(--ppt-primary);
+}
+
+/* ==========================================
+   画像スポイト用モーダル（画面全体オーバーレイ）
+   ========================================== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.78);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn 0.15s ease-out;
+}
+
+.modal-window {
+  background-color: #fff;
+  width: 94vw;
+  max-width: 1280px;
+  height: 88vh;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 18px;
+  background-color: #f8fafc;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-modal-sub {
+  background-color: #fff;
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-modal-sub:hover {
+  background-color: #f1f5f9;
+}
+
+.btn-modal-close {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-modal-close:hover {
+  background-color: #fecaca;
+}
+
+.modal-body {
+  flex: 1;
+  background-color: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.modal-drop-zone {
+  width: 85%;
+  height: 75%;
+  border: 3px dashed #64748b;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #e2e8f0;
+  text-align: center;
+  padding: 24px;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.modal-drop-zone:hover, .modal-drop-zone.drag-over {
+  border-color: #38bdf8;
+  background-color: rgba(56, 189, 248, 0.08);
+}
+
+.drop-main-text {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.drop-sub-text {
+  font-size: 0.9rem;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.modal-canvas-scroll {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-canvas-scroll.zoom-actual {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+#eyedropperCanvas {
+  cursor: crosshair;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  background-color: #fff;
+}
+
+#eyedropperCanvas.fit-mode {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+}
+
+#eyedropperCanvas.actual-mode {
+  max-width: none;
+  max-height: none;
+}
+
+.modal-footer {
+  padding: 12px 18px;
+  background-color: #f8fafc;
+  border-top: 1px solid var(--border-light);
+}
+
+.modal-picked-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.picked-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.picked-preview {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  background-color: #fff;
+}
+
+.picked-hex {
+  font-family: monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  min-width: 80px;
+}
+
+.added-feedback {
+  color: var(--success-green);
+  font-weight: 700;
+  font-size: 0.9rem;
 }
 
 @keyframes fadeIn {

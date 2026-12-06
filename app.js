@@ -9,36 +9,25 @@ const FALLBACK_THEMES_DATA = {
   ]
 };
 
-// ざっくり色域プリセット定義
-const COLOR_RANGES = [
-  { value: "range_white", label: "白っぽい色（明るいグレー含む）", dot: "#F3F4F6" },
-  { value: "range_black", label: "黒っぽい色（濃いグレー含む）", dot: "#1F2937" },
-  { value: "range_yellow", label: "黄色・明るいオレンジ系", dot: "#FACC15" },
-  { value: "range_cyan", label: "水色・シアン系", dot: "#38BDF8" },
-  { value: "range_red", label: "赤・ピンク系", dot: "#EF4444" },
-  { value: "range_green", label: "緑・黄緑系", dot: "#22C55E" }
-];
-
-// アプリ状態
+// アプリ状態（デフォルトは各セクション未選択の定義枠1個ずつ）
 const state = {
   themesData: FALLBACK_THEMES_DATA,
   selectedThemeIndex: 0,
   customColors: [],
   rules: {
     bg: [
-      { id: 1, fromType: "any", fromHex: "#000000", toType: "palette", toHex: "#FFFFFF", rangeMode: "all", startPage: 1, endPage: 10 }
+      { id: 1, fromType: "", fromHex: "#000000", toType: "", toHex: "#FFFFFF", rangeMode: "all", startPage: 1, endPage: 10 }
     ],
     text: [
-      { id: 2, fromType: "range_white", fromHex: "#FFFFFF", toType: "palette", toHex: "#000000", rangeMode: "all", startPage: 1, endPage: 10 },
-      { id: 3, fromType: "range_yellow", fromHex: "#FFFF00", toType: "palette", toHex: "#ED7D31", rangeMode: "all", startPage: 1, endPage: 10 }
+      { id: 2, fromType: "", fromHex: "#FFFFFF", toType: "", toHex: "#000000", rangeMode: "all", startPage: 1, endPage: 10 }
     ],
     shape: [
-      { id: 4, shapeTarget: "line", fromType: "range_white", fromHex: "#FFFFFF", toType: "palette", toHex: "#4472C4", rangeMode: "all", startPage: 1, endPage: 10 },
-      { id: 5, shapeTarget: "fill", fromType: "range_black", fromHex: "#000000", toType: "palette", toHex: "#E7E6E6", rangeMode: "all", startPage: 1, endPage: 10 }
+      { id: 3, shapeTarget: "line", fromType: "", fromHex: "#FFFFFF", toType: "", toHex: "#000000", rangeMode: "all", startPage: 1, endPage: 10 }
     ]
   },
-  nextRuleId: 6,
-  pickedHex: null
+  nextRuleId: 4,
+  pickedHex: null,
+  isActualZoom: false
 };
 
 // 初期化
@@ -46,7 +35,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadThemes();
   initThemeSelector();
   renderPalettes();
-  initColorAdder();
+  initColorAdderAndModal();
   renderAllRules();
   initRuleEvents();
   initOptionsEvents();
@@ -159,17 +148,21 @@ function createSwatchChip(hex, removable) {
 
 function addCustomColorToPalette(hex) {
   const normalized = normalizeHex(hex);
-  if (!normalized) return;
+  if (!normalized) return false;
   const existing = getAvailablePaletteColors().map((c) => c.toUpperCase());
   if (!existing.includes(normalized)) {
     state.customColors.push(normalized);
     renderPalettes();
     renderAllRules();
+    return true;
   }
+  return false;
 }
 
-// 色追加アコーディオン＆ピッカー＆スポイト初期化
-function initColorAdder() {
+// ==========================================
+// 色追加アコーディオン ＆ 画像スポイトモーダル
+// ==========================================
+function initColorAdderAndModal() {
   const toggleBtn = document.getElementById("toggleColorAdderBtn");
   const panel = document.getElementById("colorAdderPanel");
   const toggleIcon = document.getElementById("toggleIcon");
@@ -200,46 +193,66 @@ function initColorAdder() {
     addCustomColorToPalette(norm);
   });
 
-  // 画像スポイト（ファイル選択・ドロップ・Ctrl+V）
-  const dropZone = document.getElementById("dropZone");
+  // モーダル要素
+  const modal = document.getElementById("eyedropperModal");
+  const openModalBtn = document.getElementById("openEyedropperModalBtn");
+  const closeModalBtn = document.getElementById("closeModalBtn");
+  const selectNewImageBtn = document.getElementById("selectNewImageBtn");
+  const toggleZoomBtn = document.getElementById("toggleZoomBtn");
   const fileInput = document.getElementById("imageFileInput");
-  const canvasWrapper = document.getElementById("canvasWrapper");
+  const modalDropZone = document.getElementById("modalDropZone");
+  const scrollArea = document.getElementById("modalCanvasScrollArea");
   const canvas = document.getElementById("eyedropperCanvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  const dropPrompt = document.getElementById("dropZonePrompt");
-  const clearImgBtn = document.getElementById("clearImageBtn");
-  const pickedBar = document.getElementById("pickedResultBar");
   const pickedSwatch = document.getElementById("pickedColorSwatch");
   const pickedHexLabel = document.getElementById("pickedColorHex");
   const addPickedBtn = document.getElementById("addPickedColorBtn");
+  const addedMsg = document.getElementById("addedFeedbackMsg");
 
-  dropZone.addEventListener("click", (e) => {
-    if (e.target === canvas || e.target === clearImgBtn) return;
-    fileInput.click();
+  function openModal() {
+    modal.hidden = false;
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+  }
+
+  openModalBtn.addEventListener("click", openModal);
+  closeModalBtn.addEventListener("click", closeModal);
+
+  // 背景クリックやEscキーでモーダルを閉じる
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal();
   });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.hidden) closeModal();
+  });
+
+  selectNewImageBtn.addEventListener("click", () => fileInput.click());
+  modalDropZone.addEventListener("click", () => fileInput.click());
 
   fileInput.addEventListener("change", (e) => {
     if (e.target.files?.[0]) loadImageToCanvas(e.target.files[0]);
   });
 
-  dropZone.addEventListener("dragover", (e) => {
+  // ドラッグ＆ドロップ対応
+  const modalBody = document.getElementById("modalBody");
+  modalBody.addEventListener("dragover", (e) => {
     e.preventDefault();
-    dropZone.classList.add("drag-over");
+    modalDropZone.classList.add("drag-over");
   });
-
-  dropZone.addEventListener("dragleave", () => {
-    dropZone.classList.remove("drag-over");
+  modalBody.addEventListener("dragleave", () => {
+    modalDropZone.classList.remove("drag-over");
   });
-
-  dropZone.addEventListener("drop", (e) => {
+  modalBody.addEventListener("drop", (e) => {
     e.preventDefault();
-    dropZone.classList.remove("drag-over");
+    modalDropZone.classList.remove("drag-over");
     if (e.dataTransfer.files?.[0]) {
       loadImageToCanvas(e.dataTransfer.files[0]);
     }
   });
 
-  // Ctrl + V 貼り付け対応（アコーディオンが開いている時、または画像ペースト時に自動展開）
+  // Ctrl + V でスクショ貼り付け ➔ モーダルを自動で開いて表示
   document.addEventListener("paste", (e) => {
     const items = e.clipboardData?.items;
     if (!items) return;
@@ -247,11 +260,7 @@ function initColorAdder() {
       if (item.type.startsWith("image/")) {
         const file = item.getAsFile();
         if (file) {
-          if (panel.hidden) {
-            panel.hidden = false;
-            toggleBtn.setAttribute("aria-expanded", "true");
-            toggleIcon.textContent = "－";
-          }
+          openModal();
           loadImageToCanvas(file);
         }
         break;
@@ -267,13 +276,36 @@ function initColorAdder() {
         canvas.width = img.width;
         canvas.height = img.height;
         ctx.drawImage(img, 0, 0);
-        dropPrompt.hidden = true;
-        canvasWrapper.hidden = false;
+
+        modalDropZone.hidden = true;
+        scrollArea.hidden = false;
+        toggleZoomBtn.hidden = false;
+        setZoomMode(false); // 最初は画面フィット表示
       };
       img.src = ev.target.result;
     };
     reader.readAsDataURL(file);
   }
+
+  // 画面フィット / 原寸大(100%) 切り替え
+  function setZoomMode(isActual) {
+    state.isActualZoom = isActual;
+    if (isActual) {
+      canvas.classList.remove("fit-mode");
+      canvas.classList.add("actual-mode");
+      scrollArea.classList.add("zoom-actual");
+      toggleZoomBtn.textContent = "🖼️ 画面全体に合わせる";
+    } else {
+      canvas.classList.remove("actual-mode");
+      canvas.classList.add("fit-mode");
+      scrollArea.classList.remove("zoom-actual");
+      toggleZoomBtn.textContent = "🔍 原寸大(100%)表示に切替";
+    }
+  }
+
+  toggleZoomBtn.addEventListener("click", () => {
+    setZoomMode(!state.isActualZoom);
+  });
 
   // Canvasクリックで色取得
   canvas.addEventListener("click", (e) => {
@@ -288,25 +320,25 @@ function initColorAdder() {
     state.pickedHex = hex;
     pickedSwatch.style.backgroundColor = hex;
     pickedHexLabel.textContent = hex;
-    pickedBar.hidden = false;
+    addPickedBtn.disabled = false;
+    addedMsg.hidden = true;
   });
 
-  clearImgBtn.addEventListener("click", () => {
-    fileInput.value = "";
-    canvasWrapper.hidden = true;
-    dropPrompt.hidden = false;
-    pickedBar.hidden = true;
-    state.pickedHex = null;
-  });
-
+  // パレットに追加（モーダルを閉じずに連続取得可能）
   addPickedBtn.addEventListener("click", () => {
     if (state.pickedHex) {
       addCustomColorToPalette(state.pickedHex);
+      addedMsg.hidden = false;
+      setTimeout(() => {
+        addedMsg.hidden = true;
+      }, 1500);
     }
   });
 }
 
+// ==========================================
 // ルール一覧の描画
+// ==========================================
 function renderAllRules() {
   renderCategoryRules("bg", "bgRulesList");
   renderCategoryRules("text", "textRulesList");
@@ -385,7 +417,7 @@ function renderCategoryRules(category, containerId) {
   });
 }
 
-// 色選択ドロップダウン＋プレビュードット生成
+// 色選択ドロップダウン＋プレビュードット生成（ざっくり色域なし）
 function createColorSelector(category, rule, side) {
   const wrap = document.createElement("div");
   wrap.className = "color-select-wrap";
@@ -399,25 +431,19 @@ function createColorSelector(category, rule, side) {
   const paletteColors = getAvailablePaletteColors();
 
   if (side === "from") {
-    // 元の色用の選択肢
-    const specialGroup = document.createElement("optgroup");
-    specialGroup.label = "ざっくり判定・全体";
+    // プレースホルダー（未選択）
+    const placeholderOpt = document.createElement("option");
+    placeholderOpt.value = "";
+    placeholderOpt.textContent = "-- 変更前の色を選択 --";
+    select.appendChild(placeholderOpt);
 
-    if (category === "bg" || category === "shape") {
-      const optAny = document.createElement("option");
-      optAny.value = "any";
-      optAny.textContent = category === "bg" ? "すべての背景（色を問わない）" : "すべての色（色を問わない）";
-      specialGroup.appendChild(optAny);
-    }
+    // 全体指定オプション
+    const anyOpt = document.createElement("option");
+    anyOpt.value = "any";
+    anyOpt.textContent = category === "bg" ? "すべての背景（色を問わない）" : "すべての色（色を問わない）";
+    select.appendChild(anyOpt);
 
-    COLOR_RANGES.forEach((r) => {
-      const opt = document.createElement("option");
-      opt.value = r.value;
-      opt.textContent = r.label;
-      specialGroup.appendChild(opt);
-    });
-    select.appendChild(specialGroup);
-
+    // パレット色グループ
     const palGroup = document.createElement("optgroup");
     palGroup.label = "パレットの色を指定";
     paletteColors.forEach((hex) => {
@@ -428,24 +454,38 @@ function createColorSelector(category, rule, side) {
     });
     select.appendChild(palGroup);
 
+    // 自由色指定
     const customOpt = document.createElement("option");
     customOpt.value = "custom";
     customOpt.textContent = "自由色指定（ピッカー）";
     select.appendChild(customOpt);
 
-    // 現在の選択値を復元
-    if (rule.fromType === "custom") {
+    // 選択値の復元
+    if (rule.fromType === "") {
+      select.value = "";
+      dot.style.backgroundColor = "transparent";
+    } else if (rule.fromType === "any") {
+      select.value = "any";
+      dot.style.backgroundColor = "transparent";
+    } else if (rule.fromType === "custom") {
       select.value = "custom";
+      dot.style.backgroundColor = rule.fromHex;
     } else if (rule.fromType === "palette") {
       select.value = `hex:${rule.fromHex.toUpperCase()}`;
-      if (!select.value) select.value = "custom";
-    } else {
-      select.value = rule.fromType;
+      if (!select.value) {
+        select.value = "custom";
+        rule.fromType = "custom";
+      }
+      dot.style.backgroundColor = rule.fromHex;
     }
-
-    dot.style.backgroundColor = getFromPreviewColor(rule);
   } else {
-    // 変更後の色用の選択肢
+    // プレースホルダー（未選択）
+    const placeholderOpt = document.createElement("option");
+    placeholderOpt.value = "";
+    placeholderOpt.textContent = "-- 変更後の色を選択 --";
+    select.appendChild(placeholderOpt);
+
+    // パレット色グループ
     const palGroup = document.createElement("optgroup");
     palGroup.label = "テーマ・マイパレットから選択";
     paletteColors.forEach((hex) => {
@@ -456,19 +496,27 @@ function createColorSelector(category, rule, side) {
     });
     select.appendChild(palGroup);
 
+    // 自由色指定
     const customOpt = document.createElement("option");
     customOpt.value = "custom";
     customOpt.textContent = "自由色指定（ピッカー）";
     select.appendChild(customOpt);
 
-    if (rule.toType === "custom") {
+    // 選択値の復元
+    if (rule.toType === "") {
+      select.value = "";
+      dot.style.backgroundColor = "transparent";
+    } else if (rule.toType === "custom") {
       select.value = "custom";
-    } else {
+      dot.style.backgroundColor = rule.toHex;
+    } else if (rule.toType === "palette") {
       select.value = `hex:${rule.toHex.toUpperCase()}`;
-      if (!select.value) select.value = "custom";
+      if (!select.value) {
+        select.value = "custom";
+        rule.toType = "custom";
+      }
+      dot.style.backgroundColor = rule.toHex;
     }
-
-    dot.style.backgroundColor = rule.toHex;
   }
 
   wrap.appendChild(dot);
@@ -487,26 +535,19 @@ function createColorSelector(category, rule, side) {
   return wrap;
 }
 
-function getFromPreviewColor(rule) {
-  if (rule.fromType === "any") return "transparent";
-  if (rule.fromType === "palette" || rule.fromType === "custom") return rule.fromHex;
-  const found = COLOR_RANGES.find((r) => r.value === rule.fromType);
-  return found ? found.dot : "#FFFFFF";
-}
-
 // ルールの追加・変更・削除イベント
 function initRuleEvents() {
-  // 追加ボタン
+  // 追加ボタン（未選択の空枠を追加）
   document.querySelectorAll(".btn-add-rule").forEach((btn) => {
     btn.addEventListener("click", () => {
       const cat = btn.dataset.category;
       const newRule = {
         id: state.nextRuleId++,
         shapeTarget: "line",
-        fromType: cat === "bg" ? "any" : "range_white",
+        fromType: "",
         fromHex: "#FFFFFF",
-        toType: "palette",
-        toHex: cat === "bg" ? "#FFFFFF" : "#000000",
+        toType: "",
+        toHex: "#000000",
         rangeMode: "all",
         startPage: 1,
         endPage: 10
@@ -517,7 +558,7 @@ function initRuleEvents() {
     });
   });
 
-  // 各リスト内の変更イベント（イベントデリゲーション）
+  // 各リスト内の変更イベント
   ["bgRulesList", "textRulesList", "shapeRulesList"].forEach((listId) => {
     const listEl = document.getElementById(listId);
 
@@ -536,10 +577,8 @@ function initRuleEvents() {
         if (val.startsWith("hex:")) {
           rule.fromType = "palette";
           rule.fromHex = val.replace("hex:", "");
-        } else if (val === "custom") {
-          rule.fromType = "custom";
         } else {
-          rule.fromType = val;
+          rule.fromType = val; // "", "any", "custom"
         }
         renderCategoryRules(cat, listId);
       } else if (e.target.classList.contains("to-select")) {
@@ -548,7 +587,7 @@ function initRuleEvents() {
           rule.toType = "palette";
           rule.toHex = val.replace("hex:", "");
         } else {
-          rule.toType = "custom";
+          rule.toType = val; // "", "custom"
         }
         renderCategoryRules(cat, listId);
       } else if (e.target.type === "radio") {
@@ -634,6 +673,11 @@ function generateVBA() {
   const removeAnimation = document.getElementById("optRemoveAnimation").checked;
   const tolerance = Number(document.getElementById("optTolerance").value);
 
+  // 「変更前」と「変更後」の両方が選択されている有効ルールのみ抽出
+  const validBgRules = state.rules.bg.filter((r) => r.fromType !== "" && r.toType !== "");
+  const validTextRules = state.rules.text.filter((r) => r.fromType !== "" && r.toType !== "");
+  const validShapeRules = state.rules.shape.filter((r) => r.fromType !== "" && r.toType !== "");
+
   const lines = [];
   lines.push("Option Explicit");
   lines.push("");
@@ -647,16 +691,17 @@ function generateVBA() {
   lines.push("        idx = sld.SlideIndex");
 
   // 1. 背景色ルール
-  if (state.rules.bg.length > 0) {
+  if (validBgRules.length > 0) {
     lines.push("");
     lines.push("        ' --- Background Color Rules ---");
-    state.rules.bg.forEach((rule) => {
+    validBgRules.forEach((rule) => {
       const conds = [];
       if (rule.rangeMode === "pages") {
         conds.push(`(idx >= ${rule.startPage} And idx <= ${rule.endPage})`);
       }
       if (rule.fromType !== "any") {
-        conds.push(buildColorCondition("sld.Background.Fill.ForeColor.RGB", rule, tolerance));
+        const { r, g, b } = hexToRgbObj(rule.fromHex);
+        conds.push(`IsColorMatch(sld.Background.Fill.ForeColor.RGB, ${r}, ${g}, ${b}, ${tolerance})`);
       }
       const vbaRgb = hexToVbaRgb(rule.toHex);
 
@@ -685,7 +730,7 @@ function generateVBA() {
   }
 
   // 3. 図形・文字ルール呼び出し
-  if (state.rules.text.length > 0 || state.rules.shape.length > 0) {
+  if (validTextRules.length > 0 || validShapeRules.length > 0) {
     lines.push("");
     lines.push("        ' --- Shapes & Text Rules ---");
     lines.push("        For Each shp In sld.Shapes");
@@ -699,7 +744,7 @@ function generateVBA() {
   lines.push("End Sub");
 
   // ProcessShape サブルーチン生成
-  if (state.rules.text.length > 0 || state.rules.shape.length > 0) {
+  if (validTextRules.length > 0 || validShapeRules.length > 0) {
     lines.push("");
     lines.push("Private Sub ProcessShape(shp As Shape, idx As Long)");
     lines.push("    On Error Resume Next");
@@ -734,9 +779,8 @@ function generateVBA() {
     lines.push("    On Error Resume Next");
     lines.push("    Dim curColor As Long");
 
-    // 図形（枠線・塗りつぶし）ルール
-    const lineRules = state.rules.shape.filter((r) => r.shapeTarget === "line");
-    const fillRules = state.rules.shape.filter((r) => r.shapeTarget === "fill");
+    const lineRules = validShapeRules.filter((r) => r.shapeTarget === "line");
+    const fillRules = validShapeRules.filter((r) => r.shapeTarget === "fill");
 
     if (lineRules.length > 0) {
       lines.push("");
@@ -768,8 +812,7 @@ function generateVBA() {
       lines.push("    End If");
     }
 
-    // 文字色ルール
-    if (state.rules.text.length > 0) {
+    if (validTextRules.length > 0) {
       lines.push("");
       lines.push("    ' Text Font Color");
       lines.push("    If shp.HasTextFrame Then");
@@ -779,7 +822,7 @@ function generateVBA() {
       lines.push("            For i = 1 To shp.TextFrame.TextRange.Characters.Count");
       lines.push("                Set chRng = shp.TextFrame.TextRange.Characters(i, 1)");
       lines.push("                curColor = chRng.Font.Color.RGB");
-      state.rules.text.forEach((rule, i) => {
+      validTextRules.forEach((rule, i) => {
         const kw = i === 0 ? "If" : "ElseIf";
         const cond = buildFullRuleCondition("curColor", rule, tolerance);
         lines.push(`                ${kw} ${cond} Then`);
@@ -793,9 +836,14 @@ function generateVBA() {
 
     lines.push("End Sub");
 
-    // 色判定ヘルパー関数群を末尾に出力
+    // 色判定ヘルパー関数（ピンポイントRGB判定のみ）
     lines.push("");
-    lines.push(getVbaColorHelperFunctions());
+    lines.push(`' --- Color Matching Helper ---
+Private Function IsColorMatch(rgbVal As Long, tr As Long, tg As Long, tb As Long, tol As Long) As Boolean
+    Dim r As Long, g As Long, b As Long
+    r = rgbVal Mod 256: g = (rgbVal \\ 256) Mod 256: b = (rgbVal \\ 65536) Mod 256
+    IsColorMatch = (Abs(r - tr) <= tol And Abs(g - tg) <= tol And Abs(b - tb) <= tol)
+End Function`);
   }
 
   document.getElementById("vbaOutput").value = lines.join("\n");
@@ -807,75 +855,10 @@ function buildFullRuleCondition(varName, rule, tolerance) {
     parts.push(`(idx >= ${rule.startPage} And idx <= ${rule.endPage})`);
   }
   if (rule.fromType !== "any") {
-    parts.push(buildColorCondition(varName, rule, tolerance));
+    const { r, g, b } = hexToRgbObj(rule.fromHex);
+    parts.push(`IsColorMatch(${varName}, ${r}, ${g}, ${b}, ${tolerance})`);
   }
   return parts.length > 0 ? parts.join(" And ") : "True";
-}
-
-function buildColorCondition(varName, rule, tolerance) {
-  switch (rule.fromType) {
-    case "range_white":
-      return `IsWhiteLike(${varName})`;
-    case "range_black":
-      return `IsBlackLike(${varName})`;
-    case "range_yellow":
-      return `IsYellowLike(${varName})`;
-    case "range_cyan":
-      return `IsCyanLike(${varName})`;
-    case "range_red":
-      return `IsRedLike(${varName})`;
-    case "range_green":
-      return `IsGreenLike(${varName})`;
-    default: {
-      const { r, g, b } = hexToRgbObj(rule.fromHex);
-      return `IsColorMatch(${varName}, ${r}, ${g}, ${b}, ${tolerance})`;
-    }
-  }
-}
-
-function getVbaColorHelperFunctions() {
-  return `' --- Color Matching Helpers ---
-Private Function IsWhiteLike(rgbVal As Long) As Boolean
-    Dim r As Long, g As Long, b As Long
-    r = rgbVal Mod 256: g = (rgbVal \\ 256) Mod 256: b = (rgbVal \\ 65536) Mod 256
-    IsWhiteLike = (r >= 200 And g >= 200 And b >= 200)
-End Function
-
-Private Function IsBlackLike(rgbVal As Long) As Boolean
-    Dim r As Long, g As Long, b As Long
-    r = rgbVal Mod 256: g = (rgbVal \\ 256) Mod 256: b = (rgbVal \\ 65536) Mod 256
-    IsBlackLike = (r <= 60 And g <= 60 And b <= 60)
-End Function
-
-Private Function IsYellowLike(rgbVal As Long) As Boolean
-    Dim r As Long, g As Long, b As Long
-    r = rgbVal Mod 256: g = (rgbVal \\ 256) Mod 256: b = (rgbVal \\ 65536) Mod 256
-    IsYellowLike = (r >= 180 And g >= 150 And b <= 120)
-End Function
-
-Private Function IsCyanLike(rgbVal As Long) As Boolean
-    Dim r As Long, g As Long, b As Long
-    r = rgbVal Mod 256: g = (rgbVal \\ 256) Mod 256: b = (rgbVal \\ 65536) Mod 256
-    IsCyanLike = (r <= 120 And g >= 160 And b >= 180)
-End Function
-
-Private Function IsRedLike(rgbVal As Long) As Boolean
-    Dim r As Long, g As Long, b As Long
-    r = rgbVal Mod 256: g = (rgbVal \\ 256) Mod 256: b = (rgbVal \\ 65536) Mod 256
-    IsRedLike = (r >= 170 And g <= 100 And b <= 100)
-End Function
-
-Private Function IsGreenLike(rgbVal As Long) As Boolean
-    Dim r As Long, g As Long, b As Long
-    r = rgbVal Mod 256: g = (rgbVal \\ 256) Mod 256: b = (rgbVal \\ 65536) Mod 256
-    IsGreenLike = (r <= 120 And g >= 150 And b <= 120)
-End Function
-
-Private Function IsColorMatch(rgbVal As Long, tr As Long, tg As Long, tb As Long, tol As Long) As Boolean
-    Dim r As Long, g As Long, b As Long
-    r = rgbVal Mod 256: g = (rgbVal \\ 256) Mod 256: b = (rgbVal \\ 65536) Mod 256
-    IsColorMatch = (Abs(r - tr) <= tol And Abs(g - tg) <= tol And Abs(b - tb) <= tol)
-End Function`;
 }
 
 // ユーティリティ関数

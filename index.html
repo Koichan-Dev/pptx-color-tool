@@ -57,7 +57,7 @@
           <span id="toggleIcon">＋</span> 色追加（カラーピッカー・画像スポイト）
         </button>
 
-        <!-- パッと開く色追加エリア -->
+        <!-- 下に開く色追加エリア -->
         <div id="colorAdderPanel" class="color-adder-panel" hidden>
           <div class="adder-grid">
             <!-- ① カラーピッカー / HEX直接入力 -->
@@ -71,24 +71,15 @@
               </div>
             </div>
 
-            <!-- ② 画像スポイト -->
+            <!-- ② 画像スポイト起動ボタン -->
             <div class="adder-subbox">
-              <h3>② 画像スポイト（スクショ貼付対応）</h3>
-              <p class="small-note">画像をドロップ、または画面上で <strong>Ctrl + V</strong> でスクショを貼ってクリックすると色を吸えます。</p>
-              
-              <div id="dropZone" class="drop-zone">
-                <input type="file" id="imageFileInput" accept="image/*" hidden>
-                <p id="dropZonePrompt">📁 画像を選択・ドロップ、または <strong>Ctrl + V</strong></p>
-                <div id="canvasWrapper" class="canvas-wrapper" hidden>
-                  <canvas id="eyedropperCanvas"></canvas>
-                  <button type="button" id="clearImageBtn" class="btn-clear-img" title="画像をクリア">×</button>
-                </div>
-              </div>
-
-              <div id="pickedResultBar" class="picked-result-bar" hidden>
-                <span class="picked-preview" id="pickedColorSwatch"></span>
-                <span class="picked-hex" id="pickedColorHex">#000000</span>
-                <button type="button" id="addPickedColorBtn" class="btn-primary-sm">この色を追加</button>
+              <h3>② 画像スポイト（スクショから色を取得）</h3>
+              <p class="small-note">スライドのスクショを大きな画面で開いて、クリックした場所の色を吸い取ります。</p>
+              <div class="eyedropper-launch-area">
+                <button type="button" id="openEyedropperModalBtn" class="btn-outline-dark">
+                  💉 画像を開いてスポイトを起動
+                </button>
+                <span class="shortcut-hint">※画面上で <strong>Ctrl + V</strong> を押しても直接開けます</span>
               </div>
             </div>
           </div>
@@ -193,6 +184,47 @@
       <p>pptx-color-tool | <a href="./GUIDE.md">操作ガイド</a></p>
     </div>
   </footer>
+
+  <!-- 画像スポイト用モーダル（画面全体にかぶせるポップアップ） -->
+  <div id="eyedropperModal" class="modal-overlay" hidden>
+    <div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 id="modalTitle">💉 画像スポイト（色を知りたい場所をクリック）</h3>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="toggleZoomBtn" class="btn-modal-sub" hidden>🔍 原寸大(100%)表示に切替</button>
+          <button type="button" id="selectNewImageBtn" class="btn-modal-sub">📁 画像を選択</button>
+          <button type="button" id="closeModalBtn" class="btn-modal-close" title="閉じる">× 閉じる</button>
+        </div>
+      </div>
+
+      <div class="modal-body" id="modalBody">
+        <input type="file" id="imageFileInput" accept="image/*" hidden>
+
+        <!-- 画像未選択時のドロップ案内 -->
+        <div id="modalDropZone" class="modal-drop-zone">
+          <p class="drop-main-text">ここにスクリーンショット画像をドラッグ＆ドロップ</p>
+          <p class="drop-sub-text">または <strong>Ctrl + V</strong> で貼り付け、右上の「📁 画像を選択」からファイルを選べます</p>
+        </div>
+
+        <!-- 画像表示キャンバス -->
+        <div id="modalCanvasScrollArea" class="modal-canvas-scroll" hidden>
+          <canvas id="eyedropperCanvas" class="fit-mode"></canvas>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div id="pickedResultBar" class="modal-picked-bar">
+          <span class="picked-label">選択中の色：</span>
+          <span class="picked-preview" id="pickedColorSwatch"></span>
+          <span class="picked-hex" id="pickedColorHex">画像をクリックしてください</span>
+          <button type="button" id="addPickedColorBtn" class="btn-primary-sm" disabled>＋ パレットに追加</button>
+          <span id="addedFeedbackMsg" class="added-feedback" hidden>追加しました！</span>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
