@@ -24,13 +24,13 @@
 
 1. 右上 ×ボタンを押して閉じます。
 
-   ![Image](./images\Step_3_1_1.JPG)
+   ![Image](./images/Step_3_1_1.JPG)
 
    ※中の×ボタンではないので注意しましょう。
 
 2. そうすると、いつも通りのPowerPoint画面になります。
 
-   ![Image](./images\Step_3_1_2.png)
+   ![Image](./images/Step_3_1_2.png)
 
 これでSTEP3-1は完了です。
 

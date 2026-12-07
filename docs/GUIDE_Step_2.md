@@ -32,7 +32,7 @@
 
    ※もしいくつかのPowerPointファイルを同時に開いている場合は、画面右、画像の場所で「編集したいPowerPointファイル」をクリックしてください。同時に開いていない場合も、一応確認することをお勧めします。
 
-   ![](A:\09_一時作業置き場\pptx-color-tool\docs\images\Step_2_1_3.JPG)
+   ![Image](./images/Step_2_1_3.JPG)
 
 4. そうすると、こんな感じで新しいウィンドウが出てきます。
 
@@ -56,7 +56,7 @@
 
 1. 再び、画像の画面に戻します。
 
-   ![Image](./images\Step_2_3_1.JPG)
+   ![Image](./images/Step_2_3_1.JPG)
 
 2. STEP2-2を終わらせていることを確認し、白い、文字を打てるところをクリックします。
 
@@ -64,7 +64,7 @@
 
 4. 文字が入れば成功です。
 
-![Image](./images\Step_2_3_4.JPG)
+![Image](./images/Step_2_3_4.JPG)
 
 これでSTEP2-3は完了です。
 
@@ -74,7 +74,7 @@
 
 2. 数秒待つと、「Color conversion complete!」と表示されます。
 
-   ![Image](./images\Step_2_4_2.JPG)
+   ![Image](./images/Step_2_4_2.JPG)
 
 3. 処理が完了したので、資料を確認してください。
 
@@ -94,7 +94,7 @@
 
 F5キーを押すと以下のような画面が2回目以降出るときがあります。
 
-![Image](./images\Step_2_twice.JPG)
+![Image](./images/Step_2_twice.JPG)
 
 その時は、そのまま気にせず「実行」を押すと処理が始まります。
 
