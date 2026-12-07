@@ -31,7 +31,7 @@ PowerPointスライドの配色（背景・文字・図形・表）を一括変�
 
 （※PowerPointバージョンによって若干操作や画面が異なる場合があります。）
 
-* **[操作ガイド（docs/GUIDE.md）](./docs/GUIDE.md)**
+* **[操作ガイド（docs/GUIDE_main.md）](./docs/GUIDE_main.md)**
 
 ---
 
