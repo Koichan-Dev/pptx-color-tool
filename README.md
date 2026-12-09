@@ -5,7 +5,7 @@
 PowerPointスライドの配色（背景・文字・図形・表）を一括変換する**VBAマクロ自動生成Webツール**です。 
 古く今の環境に適合しないスライド資料を、プロジェクター投影や配布資料に適した配色へ手作業をなくし素早くリファクタリングするために作成しました。
 
-![](A:\09_一時作業置き場\pptx-color-tool\docs\images\README_img1.png)
+![](./docs/images/README_img1.png)
 
 ## 公開ページ（Webツール）
 
